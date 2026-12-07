@@ -98,3 +98,19 @@ class ItemSerializer(DistanceSerializerMixin, serializers.ModelSerializer):
         elif value != self.instance.status and value not in OWNER_TRANSITIONS.get(self.instance.status, ()):
             raise StateConflict(f'Cannot change status from {self.instance.status} to {value}.')
         return value
+
+
+class RecentlyViewedItemSerializer(ItemSerializer):
+    viewed_at = serializers.DateTimeField(read_only=True)
+
+    class Meta(ItemSerializer.Meta):
+        fields = (*ItemSerializer.Meta.fields, 'viewed_at')
+
+
+class RecommendedItemsParamsSerializer(serializers.Serializer):
+    item_id = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=2**63 - 1,
+        help_text='ID объявления для подбора похожих вещей того же типа.',
+    )

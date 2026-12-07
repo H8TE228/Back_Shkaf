@@ -4,6 +4,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.gis.db import models as gis_models
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from shkaf.geo import round_point
@@ -100,3 +101,17 @@ class ItemPhoto(models.Model):
 
     def __str__(self):
         return f'{self.item} #{self.position}'
+
+
+class ItemView(models.Model):
+    """Последний просмотр вещи пользователем."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='item_views')
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='views')
+    viewed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'item'), name='unique_item_view_per_user'),
+        ]
+        indexes = [models.Index(fields=('user', '-viewed_at'), name='item_view_user_recent_idx')]

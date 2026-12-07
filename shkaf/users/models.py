@@ -1,7 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.contrib.gis.db import models as gis_models
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -82,7 +82,9 @@ class User(AbstractUser):
         self.is_active = False
         self.deleted_at = timezone.now()
         self.set_unusable_password()
-        self.save()
+        with transaction.atomic():
+            self.save()
+            self.item_views.all().delete()
 
     def __str__(self):
         return self.email
