@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Max
 from django.shortcuts import get_object_or_404
@@ -16,9 +17,9 @@ from shkaf.pagination import StandardPagination
 
 from .exceptions import StateConflict
 from .filters import ItemFilter
-from .models import Item, ItemType
+from .models import Item, ItemType, ItemView
 from .permissions import IsOwnerOrReadOnly
-from .querysets import existing_items, visible_items
+from .querysets import PUBLIC_STATUSES, existing_items, visible_items
 from .serializers import ItemPhotoSerializer, ItemSerializer, ItemTypeSerializer
 
 MAX_PHOTOS = 10
@@ -65,6 +66,22 @@ class ItemViewSet(ItemFilterMixin, viewsets.ModelViewSet):
         if self.action == 'list' and 'status' not in self.request.query_params:
             items = items.filter(status=Item.Status.ACTIVE)
         return items
+
+    def retrieve(self, request, *args, **kwargs):
+        item = self.get_object()
+        data = self.get_serializer(item).data
+        if (
+            request.method == 'GET'
+            and request.user.is_authenticated
+            and item.owner_id != request.user.pk
+            and item.status in PUBLIC_STATUSES
+        ):
+            with transaction.atomic():
+                # Сериализует запись просмотра с обезличиванием аккаунта.
+                active_users = get_user_model().objects.select_for_update().filter(is_active=True)
+                if active_users.filter(pk=request.user.pk).exists():
+                    ItemView.objects.update_or_create(user=request.user, item=item, defaults={'viewed_at': timezone.now})
+        return Response(data)
 
     def perform_create(self, serializer):
         item = serializer.save(owner=self.request.user)
