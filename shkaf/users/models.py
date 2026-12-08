@@ -13,6 +13,7 @@ class User(AbstractUser):
         USER = 'user', _('user')
         MODERATOR = 'moderator', _('moderator')
         ADMIN = 'admin', _('admin')
+        ORGANIZER = 'organizer', _('organizer')
 
     # username, first_name, last_name
     email = models.EmailField(_('email address'), unique=True)

@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from organizer.serializers import PointRoleSerializer
 from users.models import User
 
 
@@ -33,6 +34,13 @@ class UserSerializer(serializers.ModelSerializer):
             'updated_at',
         )
         read_only_fields = ('id', 'role', 'points_balance', 'created_at', 'updated_at',)
+
+
+class MeSerializer(UserSerializer):
+    point_roles = PointRoleSerializer(source='point_memberships', many=True, read_only=True)
+
+    class Meta(UserSerializer.Meta):
+        fields = (*UserSerializer.Meta.fields, 'point_roles')
 
 
 class PublicUserRatingSerializer(serializers.Serializer):
