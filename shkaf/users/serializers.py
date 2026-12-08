@@ -6,6 +6,8 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from organizer.serializers import PointRoleSerializer
 from users.models import User
 
+ASSIGNABLE_ACCOUNT_ROLES = (User.Role.USER, User.Role.ORGANIZER)
+
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
@@ -38,9 +40,33 @@ class UserSerializer(serializers.ModelSerializer):
 
 class MeSerializer(UserSerializer):
     point_roles = PointRoleSerializer(source='point_memberships', many=True, read_only=True)
+    can_manage_roles = serializers.BooleanField(read_only=True)
 
     class Meta(UserSerializer.Meta):
-        fields = (*UserSerializer.Meta.fields, 'point_roles')
+        fields = (*UserSerializer.Meta.fields, 'point_roles', 'can_manage_roles')
+
+
+class UserRoleSerializer(serializers.ModelSerializer):
+    role = serializers.ChoiceField(choices=ASSIGNABLE_ACCOUNT_ROLES)
+
+    class Meta:
+        model = User
+        fields = ('id', 'role')
+        read_only_fields = ('id',)
+
+    def validate_role(self, role):
+        if self.instance.is_staff or self.instance.is_superuser or self.instance.role not in ASSIGNABLE_ACCOUNT_ROLES:
+            raise serializers.ValidationError(
+                'The role of a staff member, moderator or administrator cannot be changed here.'
+            )
+        return role
+
+    def update(self, instance, validated_data):
+        role = validated_data['role']
+        if instance.role != role:
+            instance.role = role
+            instance.save(update_fields=('role', 'updated_at'))
+        return instance
 
 
 class PublicUserRatingSerializer(serializers.Serializer):

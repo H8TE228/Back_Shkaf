@@ -19,6 +19,12 @@ class PointRoleSerializer(serializers.ModelSerializer):
         fields = ('point', 'role')
 
 
+class PointMemberSerializer(PointRoleSerializer):
+    class Meta(PointRoleSerializer.Meta):
+        fields = (*PointRoleSerializer.Meta.fields, 'user')
+        read_only_fields = ('point', 'user')
+
+
 class PointProposalSerializer(ExchangePointSerializer):
     class Meta(ExchangePointSerializer.Meta):
         fields = (

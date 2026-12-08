@@ -60,6 +60,10 @@ class User(AbstractUser):
             ),
         ]
 
+    @property
+    def can_manage_roles(self) -> bool:
+        return self.is_active and self.is_staff and (self.is_superuser or self.role == self.Role.ADMIN)
+
     def save(self, *args, **kwargs):
         if not self.username:
             self.username = self.email
