@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Avg, Count
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -16,13 +18,14 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from shkaf.pagination import StandardPagination
 
 from .authentication import clear_auth_cookies, set_auth_cookies
-from .permissions import IsSelfOrAdmin
+from .permissions import CanManageRoles, IsSelfOrAdmin
 from .serializers import (
     ChangePasswordSerializer,
     CustomTokenObtainPairSerializer,
     MeSerializer,
     PublicUserSerializer,
     RegisterSerializer,
+    UserRoleSerializer,
     UserSerializer,
 )
 
@@ -103,6 +106,21 @@ class MeView(AccountDeletionMixin, generics.RetrieveUpdateDestroyAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+@extend_schema(tags=['users'])
+class UserRoleView(generics.GenericAPIView):
+    queryset = User.objects.filter(is_active=True, deleted_at__isnull=True)
+    serializer_class = UserRoleSerializer
+    permission_classes = (CanManageRoles,)
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        user = get_object_or_404(self.get_queryset().select_for_update(no_key=True), pk=pk)
+        serializer = self.get_serializer(user, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class UserDetailView(AccountDeletionMixin, generics.RetrieveUpdateDestroyAPIView):

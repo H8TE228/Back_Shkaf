@@ -225,6 +225,7 @@ SPECTACULAR_SETTINGS = {
         'PointApplicationStatusEnum': 'organizer.models.PointApplication.Status',
         'PointRoleEnum': 'organizer.models.PointMember.Role',
         'RoleEnum': 'users.models.User.Role',
+        'AssignableAccountRoleEnum': 'users.serializers.ASSIGNABLE_ACCOUNT_ROLES',
     },
 }
 

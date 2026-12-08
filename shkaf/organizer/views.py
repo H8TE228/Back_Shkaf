@@ -13,6 +13,7 @@ from exchange_points.models import ExchangePoint
 from items.exceptions import StateConflict
 from shkaf.pagination import StandardPagination
 from users.models import User
+from users.permissions import CanManageRoles
 
 from .models import (
     InventoryRecord,
@@ -26,6 +27,7 @@ from .serializers import (
     AssignmentSerializer,
     InventorySerializer,
     PointApplicationSerializer,
+    PointMemberSerializer,
     PointProposalSerializer,
     PointRoleSerializer,
     PointStatusSerializer,
@@ -94,6 +96,39 @@ class MyPointApplicationsView(generics.ListCreateAPIView):
         proposal.is_valid(raise_exception=True)
         application = PointApplication.objects.create(applicant=request.user, point_data=proposal.as_point_data())
         return Response(self.get_serializer(application).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(tags=['organizer'])
+class PointMemberView(generics.GenericAPIView):
+    queryset = PointMember.objects.none()
+    serializer_class = PointMemberSerializer
+    permission_classes = (CanManageRoles,)
+
+    @transaction.atomic
+    def put(self, request, point_id, user_id):
+        point = get_object_or_404(ExchangePoint.objects.select_for_update(no_key=True), pk=point_id)
+        users = User.objects.select_for_update(no_key=True).filter(is_active=True, deleted_at__isnull=True)
+        user = get_object_or_404(users, pk=user_id)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data['role']
+
+        member, created = point.members.get_or_create(user=user, defaults={'role': role})
+        if created or member.role != role:
+            if not created:
+                member.role = role
+                member.save(update_fields=('role',))
+            audit(point, request.user, 'point.member.assigned', user_id=user.pk, role=role)
+        return Response(self.get_serializer(member).data)
+
+    @extend_schema(responses={204: None})
+    @transaction.atomic
+    def delete(self, request, point_id, user_id):
+        point = get_object_or_404(ExchangePoint.objects.select_for_update(no_key=True), pk=point_id)
+        removed, _ = point.members.filter(user_id=user_id).delete()
+        if removed:
+            audit(point, request.user, 'point.member.removed', user_id=user_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(tags=['organizer'])
