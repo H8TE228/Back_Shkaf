@@ -363,6 +363,8 @@ docker compose exec web python manage.py seed_exchange_points
 |---|---|---|
 | GET | `/info`, `/info/{slug}` | Публичный список опубликованных статей и полный текст статьи |
 | GET | `/me/point-roles` | Роль пользователя в каждом закреплённом за ним пункте |
+| GET | `/organizer/point-applications` | Свои заявки и их статусы, с пагинацией |
+| POST | `/organizer/point-applications` | Подать заявку на добавление пункта, только для `role: "organizer"` |
 | PATCH | `/organizer/points/{point_id}/status` | Изменить статус пункта |
 | GET, POST | `/organizer/points/{point_id}/inventory` | Посмотреть журнал или записать приём и выдачу |
 | GET, POST | `/organizer/points/{point_id}/shifts` | Посмотреть или создать смену |
@@ -375,6 +377,12 @@ docker compose exec web python manage.py seed_exchange_points
 При миграции публикуются 10 стартовых статей. Администратор управляет материалами через Django Admin. В карточке статьи `body` содержит блоки текста, а `media` содержит вложения при наличии.
 
 Администратор назначает роли `organizer` и `volunteer` для конкретного пункта в Django Admin. Организатор ведёт учёт, меняет статус `active`, `needs_check` или `closed`, создаёт смены и отмечает присутствие. Волонтёр видит смены своего пункта и управляет своей записью. Сервер ведёт журнал действий. При попытке выдать больше остатка или занять уже заполненную смену API возвращает 409.
+
+`GET /me` возвращает роль аккаунта в `role` (`user`, `organizer`, `moderator`, `admin`) и роли в конкретных пунктах в `point_roles`, например `[{"point": 12, "role": "volunteer"}]`. Оба поля доступны только для чтения. Администратор выдаёт аккаунту роль `organizer` в Django Admin. При обновлении существующие активные организаторы пунктов с ролью аккаунта `user` получают роль `organizer`.
+
+Для подачи заявки отправьте JSON в `POST /organizer/point-applications` с `title` и `address` (`city`, `street`, `building`, `latitude`, `longitude`). Также доступны `description`, `opening_hours`, `phone`, `email`, `website`, `formats` и `item_type_ids` из формы пункта. Авторизация идёт через HttpOnly-куку `access_token`. Для гостя API возвращает `401`, для вошедшего без роли организатора — `403`.
+
+Ответ на создание заявки — `201` с `id`, `status: "pending"`, `point: null`, `point_data`, `created_at` и `reviewed_at`. Администратор рассматривает заявку в Django Admin. При одобрении API показывает `approved` и ID опубликованного пункта в `point`, а автор получает роль `organizer` для этого пункта. При отклонении статус меняется на `rejected`.
 
 Для учёта передаются `item_type` (ID), `direction` (`intake` или `issue`) и `quantity`. Опционально можно передать `client` (ID пользователя) и `weight_kg` (масса всей партии). Для смены передаются `starts_at`, `ends_at` и `capacity`.
 

@@ -2,6 +2,8 @@ from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -9,9 +11,12 @@ from rest_framework.response import Response
 
 from exchange_points.models import ExchangePoint
 from items.exceptions import StateConflict
+from shkaf.pagination import StandardPagination
+from users.models import User
 
 from .models import (
     InventoryRecord,
+    PointApplication,
     PointAuditLog,
     PointMember,
     ShiftAssignment,
@@ -20,6 +25,8 @@ from .models import (
 from .serializers import (
     AssignmentSerializer,
     InventorySerializer,
+    PointApplicationSerializer,
+    PointProposalSerializer,
     PointRoleSerializer,
     PointStatusSerializer,
     ShiftSerializer,
@@ -57,6 +64,36 @@ class MyPointRolesView(generics.ListAPIView):
 
     def get_queryset(self):
         return PointMember.objects.filter(user=self.request.user).order_by('point_id')
+
+
+class IsOrganizer(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.role == User.Role.ORGANIZER
+
+
+@method_decorator(never_cache, name='dispatch')
+@extend_schema(tags=['organizer'])
+class MyPointApplicationsView(generics.ListCreateAPIView):
+    serializer_class = PointApplicationSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    pagination_class = StandardPagination
+    queryset = PointApplication.objects.none()
+
+    def get_permissions(self):
+        access = super().get_permissions()
+        if self.request.method == 'POST':
+            access.append(IsOrganizer())
+        return access
+
+    def get_queryset(self):
+        return PointApplication.objects.filter(applicant=self.request.user)
+
+    @extend_schema(request=PointProposalSerializer, responses={201: PointApplicationSerializer})
+    def create(self, request, *args, **kwargs):
+        proposal = PointProposalSerializer(data=request.data)
+        proposal.is_valid(raise_exception=True)
+        application = PointApplication.objects.create(applicant=request.user, point_data=proposal.as_point_data())
+        return Response(self.get_serializer(application).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema(tags=['organizer'])

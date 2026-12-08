@@ -20,6 +20,7 @@ from .permissions import IsSelfOrAdmin
 from .serializers import (
     ChangePasswordSerializer,
     CustomTokenObtainPairSerializer,
+    MeSerializer,
     PublicUserSerializer,
     RegisterSerializer,
     UserSerializer,
@@ -33,7 +34,7 @@ class LoginView(TokenObtainPairView):
 
     serializer_class = CustomTokenObtainPairSerializer
 
-    @extend_schema(responses={200: UserSerializer})
+    @extend_schema(responses={200: MeSerializer})
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         try:
@@ -41,7 +42,7 @@ class LoginView(TokenObtainPairView):
         except TokenError as error:
             raise InvalidToken(error.args[0]) from error
 
-        response = Response(UserSerializer(serializer.user, context={'request': request}).data)
+        response = Response(MeSerializer(serializer.user, context={'request': request}).data)
         set_auth_cookies(
             response, serializer.validated_data['access'], serializer.validated_data['refresh']
         )
@@ -96,7 +97,7 @@ class AccountDeletionMixin:
 
 
 class MeView(AccountDeletionMixin, generics.RetrieveUpdateDestroyAPIView):
-    serializer_class = UserSerializer
+    serializer_class = MeSerializer
     permission_classes = (permissions.IsAuthenticated,)
     http_method_names = ['get', 'patch', 'delete', 'head', 'options']
 

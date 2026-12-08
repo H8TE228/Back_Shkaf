@@ -217,11 +217,14 @@ CELERY_TASK_ALWAYS_EAGER = TESTING or not REDIS_URL
 CELERY_TASK_IGNORE_RESULT = True
 
 SPECTACULAR_SETTINGS = {
-    # У вещи и у пункта обмена разные наборы статусов: даём им разные имена в схеме
+    # У разных моделей свои наборы статусов и ролей.
     'ENUM_NAME_OVERRIDES': {
         'ItemStatusEnum': 'items.models.Item.Status',
         'ExchangePointStatusEnum': 'exchange_points.models.ExchangePoint.Status',
         'ExchangeStatusEnum': 'exchanges.models.Exchange.Status',
+        'PointApplicationStatusEnum': 'organizer.models.PointApplication.Status',
+        'PointRoleEnum': 'organizer.models.PointMember.Role',
+        'RoleEnum': 'users.models.User.Role',
     },
 }
 

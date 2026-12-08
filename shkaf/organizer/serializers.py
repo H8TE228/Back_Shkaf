@@ -1,15 +1,47 @@
 from rest_framework import serializers
 
 from exchange_points.models import ExchangePoint
+from exchange_points.serializers import ExchangePointSerializer
 from users.models import User
 
-from .models import InventoryRecord, PointMember, ShiftAssignment, VolunteerShift
+from .models import (
+    InventoryRecord,
+    PointApplication,
+    PointMember,
+    ShiftAssignment,
+    VolunteerShift,
+)
 
 
 class PointRoleSerializer(serializers.ModelSerializer):
     class Meta:
         model = PointMember
         fields = ('point', 'role')
+
+
+class PointProposalSerializer(ExchangePointSerializer):
+    class Meta(ExchangePointSerializer.Meta):
+        fields = (
+            'address', 'title', 'description', 'opening_hours', 'phone', 'email', 'website',
+            'formats', 'item_type_ids',
+        )
+        read_only_fields = ()
+
+    def as_point_data(self):
+        data = dict(self.validated_data)
+        address = dict(data['address'])
+        coordinates = address.pop('location')
+        address.update(latitude=coordinates.y, longitude=coordinates.x)
+        data['address'] = address
+        data['item_type_ids'] = [item_type.pk for item_type in data.pop('item_types', [])]
+        return data
+
+
+class PointApplicationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PointApplication
+        fields = ('id', 'status', 'point', 'point_data', 'created_at', 'reviewed_at')
+        read_only_fields = fields
 
 
 class PointStatusSerializer(serializers.ModelSerializer):
