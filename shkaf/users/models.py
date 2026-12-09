@@ -15,6 +15,8 @@ class User(AbstractUser):
         ADMIN = 'admin', _('admin')
         ORGANIZER = 'organizer', _('organizer')
 
+    EDITABLE_ORGANIZER_ROLES = (Role.USER, Role.ORGANIZER)
+
     # username, first_name, last_name
     email = models.EmailField(_('email address'), unique=True)
     phone_number = models.CharField(
@@ -63,6 +65,16 @@ class User(AbstractUser):
     @property
     def can_manage_roles(self) -> bool:
         return self.is_active and self.is_staff and (self.is_superuser or self.role == self.Role.ADMIN)
+
+    @property
+    def organizer_role_editable(self) -> bool:
+        return (
+            self.is_active
+            and self.deleted_at is None
+            and not self.is_staff
+            and not self.is_superuser
+            and self.role in self.EDITABLE_ORGANIZER_ROLES
+        )
 
     def save(self, *args, **kwargs):
         if not self.username:

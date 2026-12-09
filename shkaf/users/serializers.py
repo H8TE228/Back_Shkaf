@@ -6,8 +6,6 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from organizer.serializers import PointRoleSerializer
 from users.models import User
 
-ASSIGNABLE_ACCOUNT_ROLES = (User.Role.USER, User.Role.ORGANIZER)
-
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
@@ -18,6 +16,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    organizer_role_editable = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = User
         fields = (
@@ -31,6 +31,7 @@ class UserSerializer(serializers.ModelSerializer):
             'district',
             'avatar',
             'role',
+            'organizer_role_editable',
             'points_balance',
             'created_at',
             'updated_at',
@@ -47,7 +48,7 @@ class MeSerializer(UserSerializer):
 
 
 class UserRoleSerializer(serializers.ModelSerializer):
-    role = serializers.ChoiceField(choices=ASSIGNABLE_ACCOUNT_ROLES)
+    role = serializers.ChoiceField(choices=User.EDITABLE_ORGANIZER_ROLES)
 
     class Meta:
         model = User
@@ -55,7 +56,7 @@ class UserRoleSerializer(serializers.ModelSerializer):
         read_only_fields = ('id',)
 
     def validate_role(self, role):
-        if self.instance.is_staff or self.instance.is_superuser or self.instance.role not in ASSIGNABLE_ACCOUNT_ROLES:
+        if not self.instance.organizer_role_editable:
             raise serializers.ValidationError(
                 'The role of a staff member, moderator or administrator cannot be changed here.'
             )
