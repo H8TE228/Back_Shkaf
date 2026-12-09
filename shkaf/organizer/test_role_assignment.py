@@ -82,6 +82,36 @@ class RoleAssignmentTests(APITestCase):
         self.member.anonymize()
         self.assertEqual(self.client.patch(self.account_role, {'role': 'organizer'}).status_code, 404)
 
+    def test_user_list_marks_accounts_eligible_for_organizer_role_changes(self):
+        superuser = User.objects.create_superuser(
+            email='superuser@example.test', username='superuser', password=None,
+        )
+        moderator = User.objects.create_user(
+            email='moderator@example.test', username='moderator', role=User.Role.MODERATOR,
+        )
+        inactive = User.objects.create_user(
+            email='inactive@example.test', username='inactive', is_active=False,
+        )
+
+        self.authenticate(superuser)
+        self.assertTrue(self.client.get(ME).data['can_manage_roles'])
+        response = self.client.get('/api/v1/users/')
+        self.assertEqual(response.status_code, 200, response.data)
+        users = {user['id']: user for user in response.data['results']}
+        self.assertEqual(users[superuser.pk]['role'], 'user')
+        for target in (self.member, self.manager):
+            with self.subTest(target=target.username):
+                self.assertTrue(users[target.pk]['organizer_role_editable'])
+        for target in (superuser, self.admin, self.staff, moderator, inactive):
+            with self.subTest(target=target.username):
+                self.assertFalse(users[target.pk]['organizer_role_editable'])
+
+        protected = self.client.patch(f'/api/v1/users/{superuser.pk}/role', {'role': 'organizer'})
+        self.assertEqual(protected.status_code, 400, protected.data)
+        allowed = self.client.patch(self.account_role, {'role': 'organizer'}, format='json')
+        self.assertEqual(allowed.status_code, 200, allowed.data)
+        self.assertEqual(allowed.data, {'id': self.member.pk, 'role': 'organizer'})
+
     def test_point_role_can_be_assigned_changed_and_revoked(self):
         for role in ('volunteer', 'organizer'):
             self.authenticate(self.admin)
